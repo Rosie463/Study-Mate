@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyMate</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;padding:1.5rem 1rem}
+  .wrap{max-width:640px;margin:0 auto}
+  h1{font-size:24px;font-weight:600;margin-bottom:4px}
+  h2{font-size:20px;font-weight:600;margin-bottom:1rem}
+  .sub{color:#777;font-size:14px;margin-bottom:1.5rem}
+  .card{background:#fff;border:1px solid #e2e2de;border-radius:12px;padding:1.1rem 1.25rem;margin-bottom:1rem}
+  label,.lbl{font-size:13px;color:#555;font-weight:600;margin-bottom:6px;display:block}
+  .opt{font-weight:400;color:#999}
+  input[type=text],select,textarea{width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1a1a1a;margin-bottom:8px}
+  textarea{resize:vertical}
+  input[type=range]{width:100%}
+  .pill{display:inline-block;padding:7px 14px;border-radius:20px;font-size:13px;cursor:pointer;border:1px solid #ccc;margin:0 8px 8px 0;user-select:none;background:#fff}
+  .pill.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+  button{padding:10px 18px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:14px;cursor:pointer;font-family:inherit}
+  button:hover{background:#f0f0ee}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .primary{width:100%;padding:13px;font-size:15px;font-weight:600;background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+  .primary:hover{background:#333}
+  .block{width:100%;margin-bottom:10px;padding:12px}
+  .choice{display:block;width:100%;text-align:left;padding:14px 16px;font-size:15px;margin-bottom:10px;line-height:1.5}
+  .choice.correct{background:#e8f5e9;border:2px solid #4caf50}
+  .choice.wrong{background:#fdecea;border:2px solid #e53935}
+  .choice .tag{float:right;font-size:12px;font-weight:600}
+  .choice.correct .tag{color:#2e7d32}
+  .choice.wrong .tag{color:#c62828}
+  .bar{background:#e5e5e1;height:5px;border-radius:5px;margin-bottom:1.25rem}
+  .bar div{background:#1a1a1a;height:5px;border-radius:5px;transition:width .3s}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:.75rem}
+  .muted{color:#888;font-size:13px}
+  .tiny{font-size:11px;color:#999;text-transform:uppercase;letter-spacing:1px}
+  .q{font-size:17px;font-weight:600;margin-top:10px;line-height:1.6}
+  .hint{background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13px;color:#7a5c00}
+  .fb{border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+  .fb.ok{background:#e8f5e9;border:1px solid #a5d6a7;color:#2e7d32}
+  .fb.no{background:#fdecea;border:1px solid #ef9a9a;color:#c62828}
+  .expl{background:#fafafa;border:1px solid #e2e2de;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.6}
+  .score{font-size:56px;font-weight:700;text-align:center;padding:1rem 0 .25rem}
+  .good{color:#2e7d32}.mid{color:#f57f17}.bad{color:#c62828}
+  .rev{border-left:4px solid #ccc;padding:10px 14px;margin-bottom:10px;background:#fff;border-radius:0 8px 8px 0}
+  .rev.ok{border-color:#4caf50}.rev.no{border-color:#e53935}
+  .err{background:#fdecea;color:#c62828;padding:10px 14px;border-radius:8px;margin-bottom:1rem;font-size:13px}
+  .reply{margin-top:12px;padding:12px 14px;background:#f0f0ee;border-radius:8px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+  .center{text-align:center;padding-top:3rem}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+var GRADES=["1st Grade","2nd Grade","3rd Grade","4th Grade","5th Grade","6th Grade","7th Grade","8th Grade","9th Grade","10th Grade","11th Grade","12th Grade","College Freshman","College Sophomore","College Junior","College Senior","Graduate","Professional"];
+var TYPES=["Multiple Choice","Fill in the Blank","Short Answer","Word Problem","True or False","Open-Ended","All Mixed"];
+var DIFFS=["Understanding the Concept","Easy","Normal","Hard","Critical Thinking"];
+var STYLES=["Fun and engaging","Serious and formal","Story-like","Game show style","Simple and clear"];
+var LANGS=["English","Korean","Spanish","Chinese","Japanese","French"];
+var FOCUS=["Real-life examples","Exam prep","Conceptual understanding","Practice and repetition","Critical thinking"];
+var MORE_COUNTS=[5,10,15,20,25];
+var MORE_DIRS=["Study more on weak parts","Study more on strong parts","Similar level","Easier","Harder","More critical thinking","Understanding the Concept","Easy","Normal","Hard","Critical Thinking","Mix everything","Focus on mistakes only","Reverse challenge (start hard, get easier)"];
+var TYPE_LABEL={mc:"Multiple Choice",fib:"Fill in the Blank",sa:"Short Answer",wp:"Word Problem",tf:"True or False",oe:"Open-Ended"};
+
+function fresh(){
+  return {screen:"setup",
+    cfg:{subject:"",topic:"",grade:"",qtypes:[],difficulty:-1,numQ:5,keywords:"",styles:[],languages:[],focuses:[],extra:""},
+    questions:[],cur:0,answers:[],feedback:null,hint:false,input:"",loading:false,error:"",
+    review:false,moreCount:5,moreDir:-1,aiReq:"",aiReply:"",aiLoading:false};
+}
+var S=fresh();
+
+function esc(s){
+  return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function norm(s){return String(s==null?"":s).trim().toLowerCase();}
+
+function pills(list,isActive,handler){
+  return list.map(function(x,i){
+    return '<span class="pill'+(isActive(i)?' active':'')+'" onclick="'+handler+i+')">'+esc(x)+'</span>';
+  }).join("");
+}
+
+/* ---------- talk to our own backend ---------- */
+async function callAPI(prompt){
+  var res=await fetch("/api/generate",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({prompt:prompt})
+  });
+  var data=await res.json();
+  if(data.error){throw new Error(typeof data.error==="string"?data.error:(data.error.message||"Request failed"));}
+  return (data.content||[]).map(function(b){return b.text||"";}).join("");
+}
+
+function buildPrompt(n,diffText,extraLine){
+  var c=S.cfg;
+  var types=c.qtypes.indexOf(6)>=0?"All Mixed (mc, fib, sa, wp, tf, oe)":c.qtypes.map(function(i){return TYPES[i];}).join(", ");
+  var L=[
+    "Generate exactly "+n+" quiz questions.",
+    "Subject: "+c.subject,
+    "Topic: "+c.topic,
+    "Grade level: "+c.grade,
+    "Difficulty: "+diffText,
+    "Question types: "+types
+  ];
+  if(c.styles.length)L.push("Style: "+c.styles.map(function(i){return STYLES[i];}).join(", "));
+  if(c.languages.length)L.push("Write everything in: "+c.languages.map(function(i){return LANGS[i];}).join(" and "));
+  if(c.focuses.length)L.push("Focus: "+c.focuses.map(function(i){return FOCUS[i];}).join(", "));
+  if(c.keywords)L.push("Base the questions on this study material: "+c.keywords);
+  if(c.extra)L.push("Extra instructions from the student: "+c.extra);
+  if(extraLine)L.push(extraLine);
+  L.push("");
+  L.push("Return ONLY a raw JSON array. No markdown, no explanation.");
+  L.push('Each item: {"type":"mc|fib|sa|wp|tf|oe","question":"...","hint":"...","answer":"...","explanation":"...","options":["..."]}');
+  L.push('"options" only for mc (exactly 4, one equals answer) and tf (["True","False"]). The hint must not give away the answer.');
+  return L.join("\n");
+}
+
+async function fetchQuestions(prompt){
+  var t=await callAPI(prompt);
+  var s=t.indexOf("["),e=t.lastIndexOf("]");
+  if(s<0||e<0)throw new Error("The AI did not return questions. Please try again.");
+  var qs=JSON.parse(t.slice(s,e+1));
+  if(!Array.isArray(qs)||!qs.length)throw new Error("No questions came back. Please try again.");
+  qs.forEach(function(q){if(q.type==="tf"&&!(q.options&&q.options.length))q.options=["True","False"];});
+  return qs;
+}
+
+/* ---------- setup actions ---------- */
+function toggleType(i){
+  var a=S.cfg.qtypes;
+  if(i===6){S.cfg.qtypes=[6];}
+  else{
+    a=a.filter(function(x){return x!==6;});
+    var p=a.indexOf(i);
+    if(p>=0)a.splice(p,1);else a.push(i);
+    S.cfg.qtypes=a;
+  }
+  render();
+}
+function setDiff(i){S.cfg.difficulty=i;render();}
+function toggleArr(key,i){
+  var a=S.cfg[key],p=a.indexOf(i);
+  if(p>=0)a.splice(p,1);else a.push(i);
+  render();
+}
+function loadFile(inp){
+  var f=inp.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){S.cfg.keywords=(S.cfg.keywords+"\n"+String(r.result).slice(0,3000)).trim();render();};
+  r.readAsText(f);
+}
+
+async function generate(){
+  var c=S.cfg;
+  if(!c.subject.trim()||!c.topic.trim()||!c.grade||!c.qtypes.length||c.difficulty<0){
+    S.error="Please fill in all required fields (marked with *).";render();return;
+  }
+  S.error="";S.loading=true;render();
+  try{
+    S.questions=await fetchQuestions(buildPrompt(c.numQ,DIFFS[c.difficulty],""));
+    S.answers=[];S.cur=0;S.feedback=null;S.hint=false;S.input="";S.screen="quiz";
+  }catch(e){S.error="Could not generate questions: "+e.message;}
+  S.loading=false;render();
+}
+
+/* ---------- quiz actions ---------- */
+function toggleHint(){S.hint=!S.hint;render();}
+function pick(i){submit(S.questions[S.cur].options[i]);}
+async function submit(a){
+  var q=S.questions[S.cur];
+  var hasOpts=q.options&&q.options.length;
+  var ok=false;
+  if(hasOpts){
+    ok=norm(a)===norm(q.answer);
+  }else{
+    if(!a||!a.trim())return;
+    S.loading=true;render();
+    try{
+      var t=await callAPI("Question: "+q.question+"\nCorrect answer: "+q.answer+"\nStudent answer: "+a+'\nIs the student answer correct in meaning? Reply ONLY with JSON: {"correct":true} or {"correct":false}');
+      var j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+      ok=!!j.correct;
+    }catch(e){ok=norm(a)===norm(q.answer);}
+    S.loading=false;
+  }
+  S.answers.push({q:q,a:a,ok:ok});
+  S.feedback={ok:ok,a:a};
+  render();
+}
+function next(){
+  S.feedback=null;S.hint=false;S.input="";
+  if(S.cur+1>=S.questions.length){S.screen="results";S.review=false;S.aiReply="";}
+  else S.cur++;
+  render();
+}
+
+/* ---------- results actions ---------- */
+function setMoreCount(n){S.moreCount=n;render();}
+function setMoreDir(i){S.moreDir=i;render();}
+async function getMore(){
+  if(S.moreDir<0){S.error="Please choose a difficulty direction.";render();return;}
+  S.error="";S.loading=true;render();
+  try{
+    var dir=MORE_DIRS[S.moreDir];
+    var wrong=S.answers.filter(function(x){return !x.ok;}).map(function(x){return x.q.question;}).join("; ");
+    var right=S.answers.filter(function(x){return x.ok;}).map(function(x){return x.q.question;}).join("; ");
+    var line="Difficulty direction requested: "+dir+".";
+    if(wrong)line+=" Questions the student got wrong: "+wrong+".";
+    if(right)line+=" Questions the student got right: "+right+".";
+    line+=" Do not repeat earlier questions.";
+    var base=dir==="Similar level"?DIFFS[S.cfg.difficulty]:"Adjusted by direction: "+dir+" (starting from "+DIFFS[S.cfg.difficulty]+")";
+    S.questions=await fetchQuestions(buildPrompt(S.moreCount,base,line));
+    S.answers=[];S.cur=0;S.feedback=null;S.hint=false;S.input="";S.screen="quiz";
+  }catch(e){S.error="Could not generate questions: "+e.message;}
+  S.loading=false;render();
+}
+async function askAI(){
+  if(!S.aiReq.trim())return;
+  S.aiLoading=true;S.aiReply="";render();
+  try{
+    var right=S.answers.filter(function(x){return x.ok;}).length;
+    var wrong=S.answers.filter(function(x){return !x.ok;}).map(function(x){return x.q.question;}).join("; ");
+    var p="You are a friendly study assistant.\nSubject: "+S.cfg.subject+", topic: "+S.cfg.topic+", grade: "+S.cfg.grade+".\nThe student scored "+right+" out of "+S.answers.length+".\n"+(wrong?"Questions they missed: "+wrong+".\n":"")+"The student asks: "+S.aiReq+"\nGive a clear, helpful, encouraging answer.";
+    S.aiReply=await callAPI(p);
+  }catch(e){S.aiReply="Could not get a response: "+e.message;}
+  S.aiLoading=false;render();
+}
+function showReview(v){S.review=v;render();}
+function stopHere(){S.screen="done";render();}
+function resetAll(){S=fresh();render();}
+
+/* ---------- screens ---------- */
+function renderSetup(){
+  var c=S.cfg,h='';
+  h+='<h1>StudyMate</h1><p class="sub">AI-powered study questions, made for you.</p>';
+  if(S.error)h+='<div class="err">'+esc(S.error)+'</div>';
+
+  h+='<div class="card"><label>Subject and topic *</label>';
+  h+='<input type="text" placeholder="Subject (e.g. Math)" value="'+esc(c.subject)+'" oninput="S.cfg.subject=this.value">';
+  h+='<input type="text" placeholder="Topic detail (e.g. Algebra - solving equations)" value="'+esc(c.topic)+'" oninput="S.cfg.topic=this.value"></div>';
+
+  h+='<div class="card"><label>Grade level *</label><select onchange="S.cfg.grade=this.value"><option value="">Select grade level</option>';
+  GRADES.forEach(function(g){h+='<option value="'+esc(g)+'"'+(c.grade===g?' selected':'')+'>'+esc(g)+'</option>';});
+  h+='</select></div>';
+  h+='<div class="card"><label>Question types * (choose one or more)</label>'+pills(TYPES,function(i){return c.qtypes.indexOf(i)>=0;},'toggleType(')+'</div>';
+  h+='<div class="card"><label>Difficulty level *</label>'+pills(DIFFS,function(i){return c.difficulty===i;},'setDiff(')+'</div>';
+
+  h+='<div class="card"><label>Number of questions: <strong id="nq">'+c.numQ+'</strong></label>';
+  h+='<input type="range" min="1" max="30" value="'+c.numQ+'" oninput="S.cfg.numQ=+this.value;document.getElementById(\'nq\').textContent=this.value"></div>';
+
+  h+='<div class="card"><label>Study material <span class="opt">(optional)</span></label>';
+  h+='<textarea rows="3" placeholder="Add keywords, formulas, or notes..." oninput="S.cfg.keywords=this.value">'+esc(c.keywords)+'</textarea>';
+  h+='<input type="file" accept=".txt,.md" onchange="loadFile(this)"><div class="muted">You can load a .txt file. For a PDF, copy and paste its text above.</div></div>';
+
+  h+='<div class="card"><label>Extra instructions for the AI <span class="opt">(optional - choose one or more)</span></label>';
+  h+='<div class="muted" style="margin-bottom:6px">Style</div>'+pills(STYLES,function(i){return c.styles.indexOf(i)>=0;},"toggleArr('styles',");
+  h+='<div class="muted" style="margin:4px 0 6px">Language</div>'+pills(LANGS,function(i){return c.languages.indexOf(i)>=0;},"toggleArr('languages',");
+  h+='<div class="muted" style="margin:4px 0 6px">Focus</div>'+pills(FOCUS,function(i){return c.focuses.indexOf(i)>=0;},"toggleArr('focuses',");
+  h+='<div class="muted" style="margin:4px 0 6px">Anything else?</div>';
+  h+='<textarea rows="3" placeholder="e.g. Use soccer examples, or no calculator questions" oninput="S.cfg.extra=this.value">'+esc(c.extra)+'</textarea></div>';
+
+  h+='<button class="primary" onclick="generate()"'+(S.loading?' disabled':'')+'>'+(S.loading?'Generating questions...':'Generate Questions')+'</button>';
+  return h;
+}
+
+function renderQuiz(){
+  var q=S.questions[S.cur],answered=!!S.feedback;
+  var hasOpts=q.options&&q.options.length;
+  var h='<div class="row"><span class="muted">Question '+(S.cur+1)+' / '+S.questions.length+'</span><span class="muted">'+esc(S.cfg.subject)+'</span></div>';
+  h+='<div class="bar"><div style="width:'+((S.cur+1)/S.questions.length*100)+'%"></div></div>';
+  h+='<div class="card"><span class="tiny">'+esc(TYPE_LABEL[q.type]||"Question")+'</span><p class="q">'+esc(q.question)+'</p></div>';
+
+  if(!answered){
+    h+='<button onclick="toggleHint()" style="margin-bottom:10px">'+(S.hint?'Hide hint':'Show hint')+'</button>';
+    if(S.hint)h+='<div class="hint">'+esc(q.hint||"No hint available.")+'</div>';
+  }
+
+  if(hasOpts){
+    q.options.forEach(function(o,i){
+      var letter=String.fromCharCode(65+i)+". ";
+      if(!answered){
+        h+='<button class="choice" onclick="pick('+i+')">'+letter+esc(o)+'</button>';
+      }else{
+        var isC=norm(o)===norm(q.answer),isX=norm(o)===norm(S.feedback.a);
+        var cls=isC?' correct':(isX?' wrong':'');
+        var tag=isC?'Correct':(isX?'Your answer':'');
+        h+='<div class="choice'+cls+'" style="cursor:default">'+letter+esc(o)+(tag?'<span class="tag">'+tag+'</span>':'')+'</div>';
+      }
+    });
+  }else if(!answered){
+    h+='<textarea rows="4" placeholder="Type your answer here..." oninput="S.input=this.value">'+esc(S.input)+'</textarea>';
+    h+='<button class="primary" onclick="submit(S.input)"'+(S.loading?' disabled':'')+'>'+(S.loading?'Checking...':'Submit Answer')+'</button>';
+  }else{
+    h+='<div class="fb '+(S.feedback.ok?'ok':'no')+'"><strong>'+(S.feedback.ok?'Correct!':'Incorrect')+'</strong> - Your answer: '+esc(S.feedback.a);
+    if(!S.feedback.ok)h+='<div style="margin-top:6px">Correct answer: '+esc(q.answer)+'</div>';
+    h+='</div>';
+  }
+
+  if(answered){
+    h+='<div class="expl"><strong>Explanation:</strong> '+esc(q.explanation)+'</div>';
+    h+='<button class="primary" onclick="next()">'+(S.cur+1>=S.questions.length?'See Results':'Next Question')+'</button>';
+  }
+  return h;
+}
+
+function renderResults(){
+  var h='';
+  if(S.review){
+    h+='<div class="row"><button onclick="showReview(false)">Back</button><h2 style="margin:0">Quiz Review</h2></div>';
+    S.answers.forEach(function(x,i){
+      h+='<div class="rev '+(x.ok?'ok':'no')+'"><div class="row" style="margin-bottom:4px"><span class="muted">Q'+(i+1)+'</span><strong class="'+(x.ok?'good':'bad')+'" style="font-size:12px">'+(x.ok?'Correct':'Incorrect')+'</strong></div>';
+      h+='<p style="font-weight:600;font-size:14px;margin-bottom:6px">'+esc(x.q.question)+'</p>';
+      h+='<p class="muted">Your answer: '+esc(x.a)+'</p>';
+      if(!x.ok)h+='<p class="good" style="font-size:13px">Correct: '+esc(x.q.answer)+'</p>';
+      h+='<p class="muted" style="margin-top:6px">'+esc(x.q.explanation)+'</p></div>';
+    });
+    return h;
+  }
+  var right=S.answers.filter(function(x){return x.ok;}).length;
+  var acc=S.answers.length?Math.round(right/S.answers.length*100):0;
+  h+='<h2>Results</h2><div class="card"><div class="score '+(acc>=70?'good':acc>=40?'mid':'bad')+'">'+acc+'%</div>';
+  h+='<p class="muted" style="text-align:center">'+right+' correct out of '+S.answers.length+' questions</p></div>';
+
+  h+='<div class="card"><label>Want more questions?</label><div class="muted" style="margin-bottom:6px">Number of questions</div>';
+  h+=pills(MORE_COUNTS.map(String),function(i){return S.moreCount===MORE_COUNTS[i];},'setMoreCountIdx(');
+  h+='<div class="muted" style="margin:4px 0 6px">Difficulty direction</div>'+pills(MORE_DIRS,function(i){return S.moreDir===i;},'setMoreDir(');
+  if(S.error)h+='<div class="err" style="margin-top:8px">'+esc(S.error)+'</div>';
+  h+='<button class="primary" style="margin-top:8px" onclick="getMore()"'+(S.loading?' disabled':'')+'>'+(S.loading?'Generating...':'Get More Questions')+'</button></div>';
+
+  h+='<div class="card"><label>Ask the AI anything <span class="opt">(optional)</span></label>';
+  h+='<textarea rows="3" placeholder="e.g. Explain what I got wrong, or give me study tips" oninput="S.aiReq=this.value">'+esc(S.aiReq)+'</textarea>';
+  h+='<button class="block" onclick="askAI()"'+(S.aiLoading?' disabled':'')+'>'+(S.aiLoading?'Thinking...':'Ask AI')+'</button>';
+  if(S.aiReply)h+='<div class="reply">'+esc(S.aiReply)+'</div>';
+  h+='</div>';
+
+  h+='<button class="block" onclick="showReview(true)">Review Quiz</button>';
+  h+='<button class="block" onclick="resetAll()">Study Other Subjects</button>';
+  h+='<button class="block" onclick="stopHere()">Stop Here</button>';
+  return h;
+}
+function setMoreCountIdx(i){S.moreCount=MORE_COUNTS[i];render();}
+
+function renderDone(){
+  return '<div class="center"><h2>Great work today!</h2><p class="sub">You finished your study session.</p><button onclick="resetAll()">Start a New Session</button></div>';
+}
+
+function render(){
+  var app=document.getElementById("app");
+  var h=S.screen==="setup"?renderSetup():S.screen==="quiz"?renderQuiz():S.screen==="results"?renderResults():renderDone();
+  app.innerHTML=h;
+}
+
+render();
+</script>
+</body>
+</html>

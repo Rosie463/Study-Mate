@@ -57,19 +57,20 @@
 <script>
 var GRADES=["1st Grade","2nd Grade","3rd Grade","4th Grade","5th Grade","6th Grade","7th Grade","8th Grade","9th Grade","10th Grade","11th Grade","12th Grade","College Freshman","College Sophomore","College Junior","College Senior","Graduate","Professional"];
 var TYPES=["Multiple Choice","Fill in the Blank","Short Answer","Word Problem","True or False","Open-Ended","All Mixed"];
-var DIFFS=["Understanding the Concept","Easy","Normal","Hard","Critical Thinking"];
+var DIFFS=["Learning about the Concept","Concept check","Easy","Normal","Hard","Critical Thinking"];
+var LEARN=0,CHECK=1;
 var STYLES=["Fun and engaging","Serious and formal","Story-like","Game show style","Simple and clear"];
 var LANGS=["English","Korean","Spanish","Chinese","Japanese","French"];
 var FOCUS=["Real-life examples","Exam prep","Conceptual understanding","Practice and repetition","Critical thinking"];
 var MORE_COUNTS=[5,10,15,20,25];
-var MORE_DIRS=["Study more on weak parts","Study more on strong parts","Similar level","Easier","Harder","More critical thinking","Understanding the Concept","Easy","Normal","Hard","Critical Thinking","Mix everything","Focus on mistakes only","Reverse challenge (start hard, get easier)"];
+var MORE_DIRS=["Study more on weak parts","Study more on strong parts","Similar level","Easier","Harder","More critical thinking","Concept check","Easy","Normal","Hard","Critical Thinking","Mix everything","Focus on mistakes only","Reverse challenge (start hard, get easier)"];
 var TYPE_LABEL={mc:"Multiple Choice",fib:"Fill in the Blank",sa:"Short Answer",wp:"Word Problem",tf:"True or False",oe:"Open-Ended"};
 
 function fresh(){
   return {screen:"setup",
     cfg:{subject:"",topic:"",grade:"",qtypes:[],difficulty:-1,numQ:5,keywords:"",styles:[],languages:[],focuses:[],extra:""},
     questions:[],cur:0,answers:[],feedback:null,hint:false,input:"",loading:false,error:"",
-    review:false,moreCount:5,moreDir:-1,aiReq:"",aiReply:"",aiLoading:false};
+    review:false,moreCount:5,moreDir:-1,aiReq:"",aiReply:"",aiLoading:false,lesson:""};
 }
 var S=fresh();
 
@@ -116,7 +117,7 @@ function buildPrompt(n,diffText,extraLine){
     "Subject: "+c.subject,
     "Topic: "+c.topic,
     "Grade level: "+c.grade,
-    "Difficulty: "+diffText,
+    "Difficulty: "+(diffText==="Concept check"?"Concept check (basic questions that check whether the student understood the core idea of the topic)":diffText),
     "Question types: "+types
   ];
   if(c.styles.length)L.push("Style: "+c.styles.map(function(i){return STYLES[i];}).join(", "));
@@ -167,18 +168,56 @@ function loadFile(inp){
   r.readAsText(f);
 }
 
+function buildLessonPrompt(){
+  var c=S.cfg;
+  var L=[
+    "You are a friendly, patient teacher. Explain the concepts of this topic so a student can understand them easily.",
+    "Subject: "+c.subject,
+    "Topic: "+c.topic,
+    "Grade level: "+c.grade+" (use words and examples that fit this age; keep sentences short)",
+    "",
+    "Write the lesson in this order, using these exact plain-text headings, each on its own line:",
+    "Big idea:  (2-3 simple sentences saying what this topic is about)",
+    "Key concepts:  (3 to 5 concepts. For each one, start a line with '-' then the concept name, then explain it in simple words)",
+    "Example:  (one easy, step-by-step example)",
+    "Common mistake:  (one mistake students often make and how to avoid it)",
+    "Quick recap:  (2-3 short sentences)",
+    "",
+    "Rules: plain text only. Do not use markdown symbols such as #, *, or backticks. Be encouraging and clear."
+  ];
+  if(c.styles.length)L.push("Teaching style: "+c.styles.map(function(i){return STYLES[i];}).join(", "));
+  if(c.languages.length)L.push("Write the whole lesson in: "+c.languages.map(function(i){return LANGS[i];}).join(" and "));
+  if(c.focuses.length)L.push("Focus on: "+c.focuses.map(function(i){return FOCUS[i];}).join(", "));
+  if(c.keywords)L.push("Use this study material: "+c.keywords);
+  if(c.extra)L.push("Extra instructions from the student: "+c.extra);
+  return L.join("\n");
+}
+
 async function generate(){
   var c=S.cfg;
-  if(!c.subject.trim()||!c.topic.trim()||!c.grade||!c.qtypes.length||c.difficulty<0){
-    S.error="Please fill in all required fields (marked with *).";render();return;
+  var learn=c.difficulty===LEARN;
+  if(!c.subject.trim()||!c.topic.trim()||!c.grade||c.difficulty<0||(!learn&&!c.qtypes.length)){
+    S.error=learn?"Please fill in the subject, topic, and grade level.":"Please fill in all required fields (marked with *).";
+    render();return;
   }
   S.error="";S.loading=true;render();
   try{
-    S.questions=await fetchQuestions(buildPrompt(c.numQ,DIFFS[c.difficulty],""));
-    S.answers=[];S.cur=0;S.feedback=null;S.hint=false;S.input="";S.screen="quiz";
-  }catch(e){S.error="Could not generate questions: "+e.message;}
+    if(learn){
+      S.lesson=await callAPI(buildLessonPrompt());
+      S.screen="lesson";
+    }else{
+      S.questions=await fetchQuestions(buildPrompt(c.numQ,DIFFS[c.difficulty],""));
+      S.answers=[];S.cur=0;S.feedback=null;S.hint=false;S.input="";S.screen="quiz";
+    }
+  }catch(e){S.error=(learn?"Could not create the lesson: ":"Could not generate questions: ")+e.message;}
   S.loading=false;render();
 }
+function testAfterLesson(){
+  S.cfg.difficulty=CHECK;
+  if(!S.cfg.qtypes.length)S.cfg.qtypes=[0];
+  return generate();
+}
+function backToSetup(){S.screen="setup";S.error="";render();}
 
 /* ---------- quiz actions ---------- */
 function toggleHint(){S.hint=!S.hint;render();}
@@ -259,7 +298,9 @@ function renderSetup(){
   GRADES.forEach(function(g){h+='<option value="'+esc(g)+'"'+(c.grade===g?' selected':'')+'>'+esc(g)+'</option>';});
   h+='</select></div>';
   h+='<div class="card"><label>Question types * (choose one or more)</label>'+pills(TYPES,function(i){return c.qtypes.indexOf(i)>=0;},'toggleType(')+'</div>';
-  h+='<div class="card"><label>Difficulty level *</label>'+pills(DIFFS,function(i){return c.difficulty===i;},'setDiff(')+'</div>';
+  h+='<div class="card"><label>Difficulty level *</label>'+pills(DIFFS,function(i){return c.difficulty===i;},'setDiff(');
+  if(c.difficulty===LEARN)h+='<div class="muted">Learning mode shows an easy lesson about your topic first. Question types and the number of questions are used later, when you choose to test yourself.</div>';
+  h+='</div>';
 
   h+='<div class="card"><label>Number of questions: <strong id="nq">'+c.numQ+'</strong></label>';
   h+='<input type="range" min="1" max="30" value="'+c.numQ+'" oninput="S.cfg.numQ=+this.value;document.getElementById(\'nq\').textContent=this.value"></div>';
@@ -275,7 +316,19 @@ function renderSetup(){
   h+='<div class="muted" style="margin:4px 0 6px">Anything else?</div>';
   h+='<textarea rows="3" placeholder="e.g. Use soccer examples, or no calculator questions" oninput="S.cfg.extra=this.value">'+esc(c.extra)+'</textarea></div>';
 
-  h+='<button class="primary" onclick="generate()"'+(S.loading?' disabled':'')+'>'+(S.loading?'Generating questions...':'Generate Questions')+'</button>';
+  h+='<button class="primary" onclick="generate()"'+(S.loading?' disabled':'')+'>'+(S.loading?(c.difficulty===LEARN?'Preparing your lesson...':'Generating questions...'):(c.difficulty===LEARN?'Show the Lesson':'Generate Questions'))+'</button>';
+  return h;
+}
+
+function renderLesson(){
+  var h='<div class="row"><button onclick="backToSetup()">Back</button><span class="muted">'+esc(S.cfg.grade)+'</span></div>';
+  h+='<h2>'+esc(S.cfg.subject)+': '+esc(S.cfg.topic)+'</h2>';
+  h+='<div class="card"><span class="tiny">Learning about the concept</span>';
+  h+='<div class="reply" style="background:none;padding:10px 0 0;font-size:15px;line-height:1.8">'+esc(S.lesson)+'</div></div>';
+  if(S.error)h+='<div class="err">'+esc(S.error)+'</div>';
+  h+='<button class="primary" style="margin-bottom:10px" onclick="testAfterLesson()"'+(S.loading?' disabled':'')+'>'+(S.loading?'Generating questions...':'Test myself with a Concept check')+'</button>';
+  h+='<button class="block" onclick="backToSetup()">Change my settings</button>';
+  h+='<button class="block" onclick="resetAll()">Study Other Subjects</button>';
   return h;
 }
 
@@ -362,7 +415,7 @@ function renderDone(){
 
 function render(){
   var app=document.getElementById("app");
-  var h=S.screen==="setup"?renderSetup():S.screen==="quiz"?renderQuiz():S.screen==="results"?renderResults():renderDone();
+  var h=S.screen==="setup"?renderSetup():S.screen==="lesson"?renderLesson():S.screen==="quiz"?renderQuiz():S.screen==="results"?renderResults():renderDone();
   app.innerHTML=h;
 }
 

@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>StudyMate</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;padding:1.5rem 1rem}
@@ -49,6 +52,29 @@
   .err{background:#fdecea;color:#c62828;padding:10px 14px;border-radius:8px;margin-bottom:1rem;font-size:13px}
   .reply{margin-top:12px;padding:12px 14px;background:#f0f0ee;border-radius:8px;font-size:14px;line-height:1.7;white-space:pre-wrap}
   .center{text-align:center;padding-top:3rem}
+  .lesson{font-size:15px;line-height:1.75}
+  .lesson p{margin:0 0 12px}
+  .lesson ul{margin:6px 0 14px;padding-left:22px}
+  .lesson li{margin-bottom:14px}
+  .lh{font-size:19px;font-weight:700;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid #87ceeb}
+  .lsub{font-size:16px;font-weight:700;margin:18px 0 8px}
+  mark.hl{background:#87ceeb;color:#0b2a3a;padding:1px 4px;border-radius:3px}
+  .fig{background:#f4fafd;border:1px solid #bfe3f3;border-radius:10px;padding:14px;margin:14px 0 18px}
+  .figt{font-weight:700;font-size:14px;margin-bottom:10px}
+  .vbox{background:#fff;border:2px solid #87ceeb;border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.5}
+  .vbox b{display:block;font-size:15px}
+  .arrow{text-align:center;color:#2b8db5;font-size:20px;line-height:1.3}
+  .part{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #bfe3f3;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.5}
+  .part .num{flex:none;width:26px;height:26px;border-radius:50%;background:#87ceeb;color:#0b2a3a;font-weight:700;text-align:center;line-height:26px;font-size:13px}
+  .vtab{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+  .vtab th{background:#87ceeb;color:#0b2a3a;text-align:left;padding:8px 10px;border:1px solid #bfe3f3}
+  .vtab td{padding:8px 10px;border:1px solid #bfe3f3;vertical-align:top}
+  .brow{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+  .brow .bl{flex:none;width:30%;font-weight:600}
+  .brow .bt{flex:1;background:#e3f2fa;border-radius:6px;height:22px}
+  .brow .bf{background:#87ceeb;height:22px;border-radius:6px}
+  .brow .bv{flex:none;min-width:36px;text-align:right}
+  .cap{font-size:13px;color:#555;margin-top:8px;font-style:italic}
 </style>
 </head>
 <body>
@@ -127,6 +153,7 @@ function buildPrompt(n,diffText,extraLine){
   if(c.extra)L.push("Extra instructions from the student: "+c.extra);
   if(extraLine)L.push(extraLine);
   L.push("");
+  L.push('Math formatting: write every math expression in LaTeX inside single dollar signs, like $\\frac{7\\pi}{6}$ or $x^2+3x$, so it displays as clean typeset math. Use $...$ only for real math, never for money (write "5 dollars"). Because the output is JSON, every backslash must be doubled (write \\\\frac, \\\\theta). For non-math subjects do not use LaTeX.');
   L.push("Return ONLY a raw JSON array. No markdown, no explanation.");
   L.push('Each item: {"type":"mc|fib|sa|wp|tf|oe","question":"...","hint":"...","answer":"...","explanation":"...","options":["..."]}');
   L.push('"options" only for mc (exactly 4, one equals answer) and tf (["True","False"]). The hint must not give away the answer.');
@@ -171,19 +198,37 @@ function loadFile(inp){
 function buildLessonPrompt(){
   var c=S.cfg;
   var L=[
-    "You are a friendly, patient teacher. Explain the concepts of this topic so a student can understand them easily.",
+    "You are a friendly, patient expert teacher. Write a COMPLETE, detailed lesson on this topic so the student fully understands it and can later solve hard, critical-thinking problems on it.",
     "Subject: "+c.subject,
     "Topic: "+c.topic,
-    "Grade level: "+c.grade+" (use words and examples that fit this age; keep sentences short)",
+    "Grade level: "+c.grade+" (words and examples must fit this level, but cover the topic in depth; explain every difficult word)",
     "",
-    "Write the lesson in this order, using these exact plain-text headings, each on its own line:",
-    "Big idea:  (2-3 simple sentences saying what this topic is about)",
-    "Key concepts:  (3 to 5 concepts. For each one, start a line with '-' then the concept name, then explain it in simple words)",
-    "Example:  (one easy, step-by-step example)",
-    "Common mistake:  (one mistake students often make and how to avoid it)",
-    "Quick recap:  (2-3 short sentences)",
+    "Be thorough: include as much useful information as you can (about 1200-1600 words). Cover these sections in order, each starting with a line '@H Section name':",
+    "1. Big idea (what it is and why it matters)",
+    "2. Key words (each term with a simple meaning, as bullets)",
+    "3. Core concepts (4 to 6 concepts; for each, a '@SUB name' line, then a clear explanation and bullets with details, rules, formulas or facts)",
+    "4. Visual examples (2 to 3 labeled figures, see format below)",
+    "5. Worked examples (2 to 3 step-by-step examples, from easy to challenging, with the answer)",
+    "6. Real-life connections",
+    "7. Common mistakes and how to avoid them (bullets)",
+    "8. Critical thinking corner (2 harder problems, each with the way to think about it and the answer)",
+    "9. Quick recap (a checklist of the most important points as bullets)",
     "",
-    "Rules: plain text only. Do not use markdown symbols such as #, *, or backticks. Be encouraging and clear."
+    "FORMAT RULES (plain text, no HTML, no markdown tables, no # symbols):",
+    "- Section title line: @H Title",
+    "- Sub-heading line: @SUB Title",
+    "- Bullet: a line starting with '- '",
+    "- Wrap the most important words, rules, definitions and answers in ==double equals== so they get highlighted (use this often, but only on key phrases).",
+    "- Use **double asterisks** for other bold words.",
+    "- Leave a blank line between paragraphs.",
+    "- Visuals use one of these blocks. Every row is one line using ' | ' as separator. End each block with @END. Optionally add '@CAPTION one sentence' before @END.",
+    "  @FLOW Title   then rows 'Label | short description' (steps or a process, shown with arrows)",
+    "  @PARTS Title   then rows 'Label | what it is' (labeled parts of something, shown as numbered labels)",
+    "  @TABLE Title   then rows 'Header1 | Header2 | Header3' (first row is the header; use for comparisons)",
+    "  @BAR Title   then rows 'Label | number' (a bar chart for comparing amounts)",
+    "  Start each Label with one fitting emoji. Make every visual accurate and clearly labeled. Choose the visual types that best fit the topic.",
+    "Math: write every math expression or formula in LaTeX inside single dollar signs, like $\\frac{a}{b}$ or $x^2$, so it displays as clean typeset math. Use $...$ only for real math, never for money. Do not use LaTeX for non-math topics.",
+    "Be encouraging and clear."
   ];
   if(c.styles.length)L.push("Teaching style: "+c.styles.map(function(i){return STYLES[i];}).join(", "));
   if(c.languages.length)L.push("Write the whole lesson in: "+c.languages.map(function(i){return LANGS[i];}).join(" and "));
@@ -320,11 +365,83 @@ function renderSetup(){
   return h;
 }
 
+function inl(t){
+  return esc(t).replace(/==(.+?)==/g,'<mark class="hl">$1</mark>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+}
+function lessonHTML(text){
+  var lines=String(text).replace(/\r/g,"").split("\n");
+  var h="",inList=false,vis=null,fig=0;
+  function closeList(){if(inList){h+='</ul>';inList=false;}}
+  function flushVis(){
+    if(!vis)return;
+    fig++;
+    var rows=vis.rows,k=vis.kind;
+    h+='<div class="fig"><div class="figt">Figure '+fig+': '+inl(vis.title||"")+'</div>';
+    if(k==="FLOW"){
+      rows.forEach(function(x,i){
+        if(i)h+='<div class="arrow">&#8595;</div>';
+        h+='<div class="vbox"><b>'+inl(x[0])+'</b>'+(x[1]?inl(x[1]):'')+'</div>';
+      });
+    }else if(k==="PARTS"){
+      rows.forEach(function(x,i){
+        h+='<div class="part"><span class="num">'+(i+1)+'</span><div><b>'+inl(x[0])+'</b>'+(x[1]?' &mdash; '+inl(x[1]):'')+'</div></div>';
+      });
+    }else if(k==="TABLE"){
+      h+='<div style="overflow-x:auto"><table class="vtab">';
+      rows.forEach(function(x,i){
+        h+='<tr>'+x.map(function(c){return (i===0?'<th>':'<td>')+inl(c)+(i===0?'</th>':'</td>');}).join("")+'</tr>';
+      });
+      h+='</table></div>';
+    }else{
+      var mx=0;
+      rows.forEach(function(x){var v=parseFloat(x[1]);if(v>mx)mx=v;});
+      rows.forEach(function(x){
+        var v=parseFloat(x[1]);if(isNaN(v))v=0;
+        var w=mx>0?Math.max(3,Math.round(v/mx*100)):3;
+        h+='<div class="brow"><span class="bl">'+inl(x[0])+'</span><span class="bt"><div class="bf" style="width:'+w+'%"></div></span><span class="bv">'+esc(x[1]||"")+'</span></div>';
+      });
+    }
+    if(vis.caption)h+='<div class="cap">'+inl(vis.caption)+'</div>';
+    h+='</div>';
+    vis=null;
+  }
+  for(var i=0;i<lines.length;i++){
+    var ln=lines[i].trim(),m;
+    if(!ln)continue;
+    if((m=ln.match(/^@(FLOW|PARTS|TABLE|BAR)\b\s*(.*)$/i))){
+      closeList();flushVis();
+      vis={kind:m[1].toUpperCase(),title:m[2],rows:[],caption:""};continue;
+    }
+    if(/^@END\b/i.test(ln)){flushVis();continue;}
+    if((m=ln.match(/^@CAPTION\s*(.*)$/i))){
+      if(vis)vis.caption=m[1];else{closeList();h+='<p class="cap">'+inl(m[1])+'</p>';}
+      continue;
+    }
+    if((m=ln.match(/^@SUB\s*(.*)$/i))){closeList();flushVis();h+='<div class="lsub">'+inl(m[1])+'</div>';continue;}
+    if((m=ln.match(/^(?:@H|#{1,3})\s*(.*)$/i))){closeList();flushVis();h+='<div class="lh">'+inl(m[1])+'</div>';continue;}
+    if(vis){
+      if(ln.indexOf("|")>=0){
+        vis.rows.push(ln.replace(/^[-*]\s+/,"").split("|").map(function(c){return c.trim();}));
+        continue;
+      }
+      flushVis();
+    }
+    if((m=ln.match(/^[-*\u2022]\s+(.*)$/))){
+      if(!inList){h+='<ul>';inList=true;}
+      h+='<li>'+inl(m[1])+'</li>';continue;
+    }
+    closeList();
+    h+='<p>'+inl(ln)+'</p>';
+  }
+  closeList();flushVis();
+  return h;
+}
+
 function renderLesson(){
   var h='<div class="row"><button onclick="backToSetup()">Back</button><span class="muted">'+esc(S.cfg.grade)+'</span></div>';
-  h+='<h2>'+esc(S.cfg.subject)+': '+esc(S.cfg.topic)+'</h2>';
+  h+='<h2 style="font-weight:700">'+esc(S.cfg.subject)+': '+esc(S.cfg.topic)+'</h2>';
   h+='<div class="card"><span class="tiny">Learning about the concept</span>';
-  h+='<div class="reply" style="background:none;padding:10px 0 0;font-size:15px;line-height:1.8">'+esc(S.lesson)+'</div></div>';
+  h+='<div class="lesson" style="padding-top:10px">'+lessonHTML(S.lesson)+'</div></div>';
   if(S.error)h+='<div class="err">'+esc(S.error)+'</div>';
   h+='<button class="primary" style="margin-bottom:10px" onclick="testAfterLesson()"'+(S.loading?' disabled':'')+'>'+(S.loading?'Generating questions...':'Test myself with a Concept check')+'</button>';
   h+='<button class="block" onclick="backToSetup()">Change my settings</button>';
@@ -417,7 +534,19 @@ function render(){
   var app=document.getElementById("app");
   var h=S.screen==="setup"?renderSetup():S.screen==="lesson"?renderLesson():S.screen==="quiz"?renderQuiz():S.screen==="results"?renderResults():renderDone();
   app.innerHTML=h;
+  typeset();
 }
+function typeset(){
+  try{
+    if(typeof renderMathInElement==="function"){
+      renderMathInElement(document.getElementById("app"),{
+        delimiters:[{left:"$$",right:"$$",display:true},{left:"\\[",right:"\\]",display:true},{left:"\\(",right:"\\)",display:false},{left:"$",right:"$",display:false}],
+        throwOnError:false
+      });
+    }
+  }catch(e){}
+}
+window.addEventListener("load",typeset);
 
 render();
 </script>

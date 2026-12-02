@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   }
 
   const prompt = req.body && req.body.prompt;
-  if (!prompt || typeof prompt !== "string" || prompt.length > 12000) {
+  if (!prompt || typeof prompt !== "string" || prompt.length > 8000) {
     return res.status(400).json({ error: { message: "Bad request" } });
   }
 
@@ -23,19 +23,14 @@ export default async function handler(req, res) {
     .map(function (m) { return m.trim(); })
     .filter(Boolean);
 
-  // Less "thinking" time = much faster answers. Default is "low".
-  // To change it, set GEMINI_THINKING in Vercel to minimal, low, medium, high, or off.
-  const level = (process.env.GEMINI_THINKING || "low").trim().toLowerCase();
-
   const startedAt = Date.now();
-  const TOTAL_MS = 56000;       // stop everything after about 56 seconds
-  const PER_REQUEST_MS = 40000; // give up on one model after about 40 seconds (long lessons need time)
+  const TOTAL_MS = 50000;       // stop everything after about 50 seconds
+  const PER_REQUEST_MS = 22000; // give up on one model after about 22 seconds
 
   let lastStatus = 500;
   let lastMessage = "The AI request failed.";
 
   for (const model of models) {
-    let think = level !== "off";
     for (let attempt = 0; attempt < 2; attempt++) {
       const remaining = TOTAL_MS - (Date.now() - startedAt);
       if (remaining < 4000) {
@@ -58,9 +53,7 @@ export default async function handler(req, res) {
             },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: think
-                ? { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: level } }
-                : { maxOutputTokens: 8192 }
+              generationConfig: { maxOutputTokens: 8192 }
             }),
             signal: controller.signal
           }
@@ -95,13 +88,6 @@ export default async function handler(req, res) {
             continue;
           }
           break;
-        }
-
-        // This model may not accept the thinking setting: retry once without it.
-        if (r.status === 400 && think) {
-          think = false;
-          attempt--;
-          continue;
         }
 
         // Model name not found or not allowed: go straight to the next model.
